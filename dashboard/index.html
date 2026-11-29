@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelOps</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.6 12 15 6.9-1.4 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m10.5 16.5 3.8 3.8 7.4-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>SentinelOps</h1>
+        <p>Self-healing incident response</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge" id="badge-agent">Agent: …</span>
+      <span class="badge" id="badge-storage">Storage: …</span>
+      <span class="badge" id="badge-kb">Knowledge base: …</span>
+      <span class="badge conn" id="badge-conn"><i></i>Connecting</span>
+    </div>
+  </header>
+
+  <section class="hero" id="hero" data-state="ok">
+    <div>
+      <div class="hero-label">System status</div>
+      <div class="hero-title" id="hero-title">All systems healthy</div>
+      <div class="hero-sub" id="hero-sub">Break something with the chaos panel and watch the system heal itself.</div>
+    </div>
+    <div class="timer">
+      <div class="hero-label" id="timer-label">Time to heal</div>
+      <div class="timer-value" id="timer">--.-<span>s</span></div>
+    </div>
+  </section>
+
+  <main class="grid">
+    <section class="card map-card">
+      <div class="card-head"><h2>Live service map</h2><span class="hint">orders depends on login and payments</span></div>
+      <svg id="map" viewBox="0 0 640 330" role="img" aria-label="Service dependency map"></svg>
+      <div class="metrics" id="metrics"></div>
+    </section>
+
+    <section class="card chaos-card">
+      <div class="card-head"><h2>Chaos panel</h2><span class="hint">break any service</span></div>
+      <div class="seg" id="svc-picker" role="radiogroup" aria-label="Service">
+        <button data-svc="login" role="radio">Login</button>
+        <button data-svc="orders" role="radio">Orders</button>
+        <button data-svc="payments" role="radio" class="on" aria-checked="true">Payments</button>
+      </div>
+      <div class="chaos-buttons">
+        <button class="chaos" data-failure="crash"><b>Crash</b><span>Kill the process</span></button>
+        <button class="chaos" data-failure="bad_deploy"><b>Bad deploy</b><span>Ship a buggy version</span></button>
+        <button class="chaos" data-failure="flood"><b>Traffic flood</b><span>8x request spike</span></button>
+      </div>
+      <button class="reset" id="reset">Reset service manually</button>
+      <div class="chaos-msg" id="chaos-msg" aria-live="polite"></div>
+    </section>
+
+    <section class="card agent-card">
+      <div class="card-head"><h2>Agent reasoning</h2><span class="hint">live, step by step</span></div>
+      <div id="approval"></div>
+      <ol class="feed" id="feed"><li class="empty">Waiting for an incident…</li></ol>
+    </section>
+
+    <section class="card logs-card">
+      <div class="card-head"><h2>Live logs</h2>
+        <select id="log-filter" aria-label="Filter logs">
+          <option value="">All services</option><option>login</option><option>orders</option><option>payments</option>
+        </select>
+      </div>
+      <ul class="logs" id="logs"></ul>
+    </section>
+
+    <section class="card history-card">
+      <div class="card-head"><h2>Incident history</h2><span class="hint">every incident is saved and learned from</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Service</th><th>Failure</th><th>Root cause</th><th>Action</th><th>Confidence</th><th>Matched</th><th>Detect</th><th>Recover</th><th>Result</th></tr></thead>
+          <tbody id="history"><tr><td colspan="10" class="empty">No incidents yet</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

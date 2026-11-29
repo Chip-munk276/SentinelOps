@@ -22,3 +22,6 @@ cassandra_data/
 .DS_Store
 .vscode/
 .idea/
+
+# Test cache
+.pytest_cache/

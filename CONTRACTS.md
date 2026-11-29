@@ -1,4 +1,4 @@
-# Data contracts (DRAFT — agree on Day 2, then mark AGREED)
+# Data contracts (AGREED)
 
 These are the only places Prarthana's part and Akanksha's part touch.
 Until both sides are ready, each person builds against fake data in these formats.
@@ -52,7 +52,7 @@ that do not exist.
   "value": 0.40, "baseline": 0.01, "severity": "HIGH", "started_at": "2026-11-10T12:05:02Z",
   "recent_events": [
     { "type": "deploy", "service_id": "payments", "version": "v1.4.2",
-      "timestamp": "2026-11-10T12:04:00Z" }
+      "previous_version": "v1.4.1", "timestamp": "2026-11-10T12:04:00Z" }
   ] }
 ```
 Field definitions:
@@ -77,6 +77,14 @@ Each recent event has:
 -   `timestamp`: event time in UTC.
 -   `version`: deployment version, when applicable; otherwise `null` or
     omitted.
+-   `previous_version`: for a `deploy`, the version that was running
+    before it. This is the rollback target. `null` for other types.
+-   `rollback`: optional, `true` when the deploy was itself a rollback
+    performed by remediation. The agent does not treat these as suspects.
+
+Only `deploy` and `restart` events are included. Chaos injections are
+not visible to the detector or the agent: like a real outage, the cause
+has to be diagnosed from evidence.
 
 The agent may use this alert to retrieve additional logs and metrics for
 the affected service and time window. An alert is evidence of an
@@ -86,7 +94,7 @@ For `down`, the detector reports a boolean `value` and a `null`
 `baseline`. No numeric comparison is performed for this metric.
 
 ## 4. Agent decision — agent → remediation (Akanksha → Prarthana)
-**Owner: ** Akanksha produces the decision; Prarthana validates and executes any permitted remediation action.
+**Owner:** Akanksha produces the decision; Prarthana validates and executes any permitted remediation action.
 
 ```json
 { "alert_id": "a-0042", "service_id": "payments", "action": "rollback",
@@ -115,6 +123,8 @@ Field definitions:
 -   An action may execute automatically only if the team has explicitly
     configured that action as safe for automatic execution and the
     confidence is at least `0.70`.
+-   **For the demo, `rollback` and `restart` are configured as safe for
+    automatic execution** (`AUTO_APPROVED_ACTIONS=rollback,restart`).
 -   If confidence is below `0.70`, approval is always required.
 -   The remediation component must validate the action, target version,
     service ID, and approval policy before executing anything.
@@ -125,7 +135,7 @@ The diagnosis agent does not directly restart services or perform
 rollbacks. It returns a structured decision for the remediation
 component to validate.
 
-## 5. Remediation result --- remediation → backend and dashboard
+## 5. Remediation result — remediation → backend and dashboard
 **Owner:** Prarthana.
 
 ``` json
@@ -189,6 +199,9 @@ Every event has a `type` field and a UTC timestamp in `time`.
 
 ### 6.3 Agent step event
 
+Produced by the diagnosis agent (Akanksha), published through the same
+backend event bus as every other dashboard event.
+
 ``` json
 {
   "type": "agent_step",
@@ -239,6 +252,20 @@ The `recovered` event is emitted only after the service passes its
 health checks. It indicates recovery, not merely that an action was
 requested.
 
+### 6.6 Metric event
+
+Sent once per service per tick so the dashboard can draw live charts.
+Same fields as the metric sample (section 2), plus:
+
+``` json
+{ "type": "metric", "service_id": "payments", "timestamp": "2026-11-10T12:04:31Z",
+  "error_rate": 0.40, "latency_ms": 820, "request_count": 112,
+  "status": "red", "version": "v1.4.2", "up": true, "time": "2026-11-10T12:04:31Z" }
+```
+
+The `recovered` event (6.5) also carries `detect_s` and `recover_s`:
+seconds from the failure being injected to detection and to recovery.
+
 ### WebSocket rules
 
 -   Each message is one JSON event.
@@ -286,7 +313,9 @@ service is healthy again.
 
 Chaos controls must be restricted to the isolated demo environment.
 
-## 8. Past incident — knowledge base (Akanksha)
+## 8. Past incident — knowledge base
+**Owner:** Akanksha.
+
 ```json
 { "incident_id": "INC-012", "service_id": "payments", "failure_type": "bad_deploy",
   "symptoms": "Error rate jumped to 35% within a minute of a deploy",
@@ -312,6 +341,23 @@ implementation provides one.
 
 A historical match is supporting evidence, not proof that the new
 incident has the same cause.
+
+## 9. HTTP endpoints
+
+| Method and path | Purpose | Owner |
+| --- | --- | --- |
+| `POST /chaos/{service_id}/{failure}` | Inject a failure (section 7) | Prarthana |
+| `POST /chaos/{service_id}/recover` | Demo reset; returns after the service is healthy | Prarthana |
+| `POST /diagnose` | Send an alert (section 3), get a decision (section 4). Nothing is executed. | Akanksha |
+| `POST /approve/{alert_id}` | Approve a pending action | Prarthana |
+| `POST /reject/{alert_id}` | Reject a pending action | Prarthana |
+| `GET /api/state` | Current services, recent events, pending approvals (used on reconnect) | Prarthana |
+| `GET /api/incidents` | Incident history | Prarthana |
+| `WS /ws` | Live dashboard events (section 6) | Prarthana |
+
+Inside the running app the detector, agent and remediation call each
+other directly as Python functions with exactly these payloads, so there
+is no network hop in the middle of an incident.
 
 ## Component communication
 
