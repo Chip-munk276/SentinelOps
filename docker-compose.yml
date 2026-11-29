@@ -1,0 +1,34 @@
+services:
+  cassandra:
+    image: cassandra:5.0
+    container_name: sentinelops-cassandra
+    environment:
+      MAX_HEAP_SIZE: 768M         # keep memory use laptop-friendly
+      HEAP_NEWSIZE: 128M
+      CASSANDRA_CLUSTER_NAME: sentinelops
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+  app:
+    build: .
+    container_name: sentinelops-app
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    environment:
+      CASSANDRA_HOST: cassandra
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-claude-haiku-5-5}
+    ports:
+      - "8000:8000"
+
+volumes:
+  cassandra_data:
